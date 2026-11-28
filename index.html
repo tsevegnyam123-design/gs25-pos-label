@@ -167,7 +167,7 @@
     const value=endpointInput.value.trim(), key=keyInput.value.trim();
     let url;
     try{url=new URL(value);}catch(_){status("URL буруу байна. Apps Script-ийн /exec хаягийг оруулна уу.");return;}
-    if(url.protocol!=="https:"||url.hostname!=="script.google.com"||!/\\/exec\\/?$/.test(url.pathname)||!key){
+    if(url.protocol!=="https:"||url.hostname!=="script.google.com"||!url.pathname.endsWith("/exec")||!key){
       status("https://script.google.com/.../exec хэлбэрийн URL болон нууц код хоёуланг оруулна уу.");
       return;
     }
