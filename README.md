@@ -22,6 +22,6 @@ GitHub Pages нь зөвхөн вебийг нээж өгнө. Хэвлэх цо
 
 Нэг Google Sheets файлд хэвлэх хүсэлтийн бүртгэлийг **Жигнэх бүтээгдэхүүн**, **Хотдог дээж**, **Соус** гэсэн 3 tab-д ялган хадгалах Apps Script код нэмэгдсэн. [Google Sheets бүртгэл](https://docs.google.com/spreadsheets/d/1ZwmrkBvfmIk4efaGezajByb5ftcIBy1OkZ5lDkUjvlc/edit) аль хэдийн үүссэн.
 
-**Автомат бүртгэл идэвхжүүлэхэд нэг удаа Apps Script Deploy хийх шаардлагатай:** [Google Sheets тохируулах заавар](GOOGLE_SHEETS_SETUP.md) болон [Code.gs](Code.gs) файлыг ашиглана. Дараа нь вебийн **Google Sheets бүртгэл холбох** хэсэгт Web app URL ба өөрийн нууц кодыг оруулна.
+**Бүх браузерт URL ба нууц код тус бүр оруулах шаардлагагүй:** Web app URL нь вебийн кодонд шууд суусан. Гэхдээ Google Apps Script-ийн хуучин `APP_KEY` шаардсан хувилбарыг [шинэ Code.gs](Code.gs)-ээр сольж, **Deploy → Manage deployments → Edit → New version → Deploy** гэсэн **нэг удаагийн** шинэчлэлт хийнэ. [Алхамчилсан заавар](GOOGLE_SHEETS_SETUP.md). Анхаар: нээлттэй бичих endpoint нь хуурамч бүртгэлийн эрсдэлтэй.
 
 Браузер бодит цаас хэвлэгдсэн эсэхийг баталж чадахгүй тул sheet-д **Хэвлэх хүсэлт** хэлбэрээр бүртгэнэ. Өмнөх хэвлэлтийн түүхийг нөхөж оруулахгүй.
