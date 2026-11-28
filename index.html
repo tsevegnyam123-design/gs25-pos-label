@@ -18,7 +18,7 @@
   .panel{background:#fff;border:1px solid #dfe6ef;border-radius:16px;padding:24px;box-shadow:0 6px 25px #1a34400b}
   h2{margin:0 0 12px;font-size:19px}
   label{font-weight:700;display:block;margin:16px 0 8px}
-  select,input[type=number]{font:inherit;color:inherit;border:1px solid #bfcbda;border-radius:9px;padding:12px;width:100%;background:#fff}
+  select,input[type=number],input[type=text],input[type=url],input[type=password]{font:inherit;color:inherit;border:1px solid #bfcbda;border-radius:9px;padding:12px;width:100%;background:#fff}
   select{font-size:16px;min-height:54px}
   .clockline{background:#eafaFC;border-radius:10px;margin:17px 0;padding:12px;font-size:14px;color:#175e70}
   #clock{font-size:19px;font-weight:800;font-variant-numeric:tabular-nums}
@@ -32,6 +32,10 @@
   summary{cursor:pointer;font-weight:700}
   .settings{display:grid;grid-template-columns:1fr 1fr;gap:12px}
   .settings label{font-size:12px}
+  .sheet-details label{font-size:13px}
+  .sheet-details button{margin-top:12px;font-size:14px;padding:11px}
+  #log-status{margin-top:12px}
+  .sheet-details a{color:#076ed0}
   .preview-head{display:flex;justify-content:space-between;align-items:center;gap:12px}
   .chip{background:#eef3ff;color:#3153aa;border-radius:40px;padding:6px 10px;font-size:12px;font-weight:800}
   .stage{background:#eaf0f6;border-radius:12px;padding:18px 8px;display:flex;justify-content:center;overflow-x:auto}
@@ -93,6 +97,8 @@
         <option>Хотдог тахиа</option>
         <option>Хотдогны соус</option>
       </select>
+      <label for="employee">Ажилтны нэр (заавал биш)</label>
+      <input id="employee" type="text" maxlength="80" autocomplete="off" placeholder="Хоосон бол цаасан дээр гараар бичнэ">
       <div class="clockline">Төхөөрөмжийн одоогийн цаг: <strong id="clock">--:--:--</strong></div>
       <label class="auto" for="autoprint"><input type="checkbox" id="autoprint" checked><span>Бараа сонгомогц хэвлэх цонх нээх</span></label>
       <div class="tip" id="product-rule" aria-live="polite">Хотдог +72 цаг, хотдогны соус +48 цаг; эдгээрт болох цаг байхгүй. Бусад барааны хугацааг доорх тохиргоогоор удирдана.</div>
@@ -106,6 +112,18 @@
         </div>
         <p class="tip">Энэ тохиргоо зөвхөн эхний 8 бараанд үйлчилнэ. Хотдог +72 цаг, хотдогны соус +48 цаг; болох цаг байхгүй. Бүтээгдэхүүний хадгалах болон устгах хугацааг байгууллагын баталсан журмаар баталгаажуулна.</p>
       </details>
+      <details class="sheet-details">
+        <summary>Google Sheets бүртгэл холбох (нэг удаа)</summary>
+        <p class="tip">Эхлээд Google Sheets файл дээр Extensions → Apps Script ашиглан <a href="https://github.com/tsevegnyam123-design/gs25-pos-label/blob/main/Code.gs" target="_blank" rel="noopener noreferrer">Code.gs</a> кодыг суулгаж, Web app болгон Deploy хийнэ. Заавар: <a href="https://github.com/tsevegnyam123-design/gs25-pos-label/blob/main/GOOGLE_SHEETS_SETUP.md" target="_blank" rel="noopener noreferrer">Google Sheets тохируулах</a>.</p>
+        <label for="sheet-endpoint">Web app URL (/exec)</label>
+        <input id="sheet-endpoint" type="url" spellcheck="false" autocomplete="off" placeholder="https://script.google.com/macros/s/.../exec">
+        <label for="sheet-key">Таны Apps Script дотор тохируулсан нууц код</label>
+        <input id="sheet-key" type="password" autocomplete="off" placeholder="Google аккаунтын нууц үг БИШ">
+        <button id="save-sheet-settings" type="button">Google Sheets холболт хадгалах</button>
+        <p class="tip">Энэ тохиргоо зөвхөн тухайн браузерт хадгалагдана. Нууц кодоо бусдад дамжуулж болохгүй. Google Sheets бүртгэлийн хүсэлт нь хэвлэх цонх нээгдэх үед илгээгдэнэ.</p>
+      </details>
+      <p id="log-status" class="tip" role="status" aria-live="polite">Google Sheets холболт тохируулаагүй байна — хэвлэлт бүртгэгдэхгүй.</p>
+      <p class="tip"><a href="https://docs.google.com/spreadsheets/d/1ZwmrkBvfmIk4efaGezajByb5ftcIBy1OkZ5lDkUjvlc/edit" target="_blank" rel="noopener noreferrer">Google Sheets бүртгэлийн файлыг нээх</a></p>
     </section>
     <section class="panel preview-panel" aria-label="Шошгын загвар">
       <div class="preview-head screen-only"><h2>2. Хэвлэх загвар</h2><span class="chip">80 мм POS</span></div>
@@ -135,6 +153,33 @@
   "use strict";
   const el = id => document.getElementById(id);
   const product=el("product"), print=el("print"), auto=el("autoprint");
+  const employee=el("employee"), endpointInput=el("sheet-endpoint"), keyInput=el("sheet-key"), logStatus=el("log-status");
+  let endpoint="", logKey="";
+  try{
+    endpoint=localStorage.getItem("gs25_sheet_endpoint")||"";
+    logKey=localStorage.getItem("gs25_sheet_key")||"";
+  }catch(_){}
+  endpointInput.value=endpoint;
+  keyInput.value=logKey;
+  function status(message){logStatus.textContent=message;}
+  if(endpoint&&logKey)status("Google Sheets тохируулсан. Хэвлэх хүсэлт бүрийг илгээхээр бэлэн (бодит бүртгэлийг Sheet дээрээс шалгана уу).");
+  el("save-sheet-settings").addEventListener("click",function(){
+    const value=endpointInput.value.trim(), key=keyInput.value.trim();
+    let url;
+    try{url=new URL(value);}catch(_){status("URL буруу байна. Apps Script-ийн /exec хаягийг оруулна уу.");return;}
+    if(url.protocol!=="https:"||url.hostname!=="script.google.com"||!/\\/exec\\/?$/.test(url.pathname)||!key){
+      status("https://script.google.com/.../exec хэлбэрийн URL болон нууц код хоёуланг оруулна уу.");
+      return;
+    }
+    endpoint=value; logKey=key;
+    try{
+      localStorage.setItem("gs25_sheet_endpoint",endpoint);
+      localStorage.setItem("gs25_sheet_key",logKey);
+      status("Тохиргоо хадгалагдлаа. Жинхэнэ өгөгдөл Sheet-д очиж буйг эхний хэвлэлтээр шалгаарай.");
+    }catch(_){
+      status("Тохиргоо энэ удаад ашиглагдана; браузерын санах ойд хадгалах боломжгүй байна.");
+    }
+  });
   const hotdogs=new Set(["Хотдог гич","Хотдог кепчуп","Хотдог /Үхэр/","Хотдог тахиа"]);
   const sauce="Хотдогны соус";
   const sampleHotdogs=new Set(["Хотдог /Үхэр/","Хотдог тахиа"]);
@@ -168,6 +213,7 @@
     const now=new Date();
     el("date").textContent=date(now);
     el("prod-label").textContent=product.value;
+    el("employee-label").textContent=employee.value.trim();
     el("receipt-title").textContent=titleForProduct(product.value);
     const isHotdog=hotdogs.has(product.value);
     const isSauce=product.value===sauce;
@@ -180,12 +226,34 @@
       :(isHotdog
         ?"Хотдог: болох цаг байхгүй; устгах цаг нь бүртгэсэн цагаас 72 цагийн дараа."
         :"Энэ бараа: болох цаг +"+num("ready",60,1440)+" минут, устгах цаг +"+discardHours+" цаг.");
+    const readyAt=minutes(now,num("ready",60,1440));
+    const discardAt=minutes(now,discardHours*60);
     setTime("start",now,now);
-    if(!noReady) setTime("done",minutes(now,num("ready",60,1440)),now);
-    setTime("end",minutes(now,discardHours*60),now);
-    return true;
+    if(!noReady) setTime("done",readyAt,now);
+    setTime("end",discardAt,now);
+    return {
+      eventId:"GS25-"+Date.now().toString(36)+"-"+Math.random().toString(36).slice(2,10),
+      product:product.value,
+      date:day(now),time:time(now),
+      ready:noReady?"":day(readyAt)+" "+time(readyAt),
+      discard:day(discardAt)+" "+time(discardAt),
+      employee:employee.value.trim().slice(0,80)
+    };
   }
-  function printNow(){if(updateLabel())window.print();}
+  function sendLog(record){
+    if(!endpoint||!logKey){
+      status("Google Sheets холболт хийгээгүй: хэвлэх цонх нээгдэнэ, гэхдээ Sheet-д бүртгэгдэхгүй.");
+      return;
+    }
+    // no-cors permits posting to an Apps Script Web App. The response is opaque:
+    // this does NOT prove that the server accepted the row.
+    const body=new URLSearchParams({payload:JSON.stringify({...record,key:logKey})});
+    status("Хэвлэх хүсэлтийн бүртгэлийг Google Sheets рүү илгээж байна...");
+    fetch(endpoint,{method:"POST",mode:"no-cors",keepalive:true,body})
+      .then(()=>status("Бүртгэлийн хүсэлт илгээгдсэн. Амжилттай хадгалсныг Google Sheets дотор шалгаарай."))
+      .catch(()=>status("Бүртгэлийн хүсэлт илгээхэд алдаа гарлаа. Интернет/Apps Script тохиргоог шалгана уу."));
+  }
+  function printNow(){const record=updateLabel();if(!record)return;sendLog(record);window.print();}
   product.addEventListener("change",function(){
     print.disabled=!product.value;
     if(!product.value){el("prod-label").textContent="Бараа сонгоно уу";el("receipt-title").textContent="CFF Бараа бүтээгдэхүүний цаг";return;}
@@ -193,6 +261,7 @@
     if(auto.checked)printNow();
   });
   print.addEventListener("click",printNow);
+  employee.addEventListener("input",function(){el("employee-label").textContent=employee.value.trim();});
   ["ready","discard"].forEach(function(id){el(id).addEventListener("change",updateLabel);});
   el("date").textContent=date(new Date());
   function clock(){el("clock").textContent=time(new Date());}
