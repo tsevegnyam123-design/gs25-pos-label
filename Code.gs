@@ -3,15 +3,19 @@
  *
  * 1) Open the private spreadsheet in Google Sheets.
  * 2) Extensions -> Apps Script. Replace Code.gs with this text.
- * 3) Set a NEW private APP_KEY below (do not use a password for another service).
- * 4) Deploy -> New deployment -> Web app.
+ * 3) Deploy -> Manage deployments -> Edit -> New version -> Deploy.
  *    Execute as: Me; Who has access: Anyone.
- * 5) Paste the /exec URL and the same APP_KEY into your GS25 webpage settings.
+ * 4) GS25 website already has the deployed /exec URL hardcoded.
+ *    No browser-by-browser configuration is required.
+ *
+ * SECURITY: PUBLIC, UNAUTHENTICATED endpoint, protected only by input validation
+ * and a daily write cap. Anyone with the URL can submit valid-looking rows.
+ * If you need staff identity/authentication, use an authenticated backend instead.
  *
  * NOTE: Records PRINT REQUESTS, not verified physical prints.
  */
 const SPREADSHEET_ID = "1ZwmrkBvfmIk4efaGezajByb5ftcIBy1OkZ5lDkUjvlc";
-const APP_KEY = "CHANGE_TO_YOUR_OWN_LONG_PRIVATE_CODE";
+const MAX_LOGS_PER_DAY = 5000; // shared cap for this spreadsheet, limits accidental/public spam
 
 const STEAMED_PRODUCTS = new Set([
   "Мантуун бууз / үхэр /",
@@ -31,10 +35,9 @@ function doGet() {
 }
 function doPost(e) {
   try {
-    const data = JSON.parse((e && e.parameter && e.parameter.payload) || "{}");
-    if (APP_KEY === "CHANGE_TO_YOUR_OWN_LONG_PRIVATE_CODE" || !data.key || data.key !== APP_KEY) {
-      return jsonResponse({ok:false,error:"Түлхүүр буруу эсвэл тохируулаагүй"});
-    }
+    const payload = (e && e.parameter && e.parameter.payload) || "";
+    if (!payload || payload.length > 1500) return jsonResponse({ok:false,error:"Өгөгдөл буруу эсвэл хэт урт"});
+    const data = JSON.parse(payload);
     const name = String(data.product || "");
     const tab = STEAMED_PRODUCTS.has(name) ? "Жигнэх бүтээгдэхүүн" :
                 SAMPLE_PRODUCTS.has(name) ? "Хотдог дээж" :
@@ -46,7 +49,8 @@ function doPost(e) {
     const discard = String(data.discard || "");
     const id = String(data.eventId || "").slice(0,100);
     const employee = String(data.employee || "").trim().slice(0,80);
-    if (!/^\d{4}-\d{2}-\d{2}$/.test(date) ||
+    if (!/^GS25-[a-z0-9]+-[a-z0-9]+$/i.test(id) || 
+        !/^\d{4}-\d{2}-\d{2}$/.test(date) ||
         !/^\d{2}:\d{2}:\d{2}$/.test(time) ||
         !/^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}$/.test(discard) ||
         (tab === "Жигнэх бүтээгдэхүүн" && !/^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}$/.test(ready)) ||
@@ -58,12 +62,24 @@ function doPost(e) {
     const lock = LockService.getScriptLock();
     lock.waitLock(15000);
     try {
+      const cache = CacheService.getScriptCache();
+      if (cache.get("printed_" + id)) return jsonResponse({ok:true,tab:tab,duplicate:true});
+      // Daily cap is shared across all browsers. This is abuse reduction, not authentication.
+      const today = Utilities.formatDate(new Date(),"Asia/Ulaanbaatar","yyyy-MM-dd");
+      const countKey = "count_" + today;
+      const properties = PropertiesService.getScriptProperties();
+      const count = Number(properties.getProperty(countKey) || 0);
+      if (count >= MAX_LOGS_PER_DAY) {
+        return jsonResponse({ok:false,error:"Өдрийн бүртгэлийн хязгаарт хүрсэн"});
+      }
       sheet.appendRow([
         safeCell(id), name, date, time,
         tab === "Жигнэх бүтээгдэхүүн" ? ready : "",
         discard, safeCell(employee), "Хэвлэх хүсэлт",
         Utilities.formatDate(new Date(),"Asia/Ulaanbaatar","yyyy-MM-dd HH:mm:ss")
       ]);
+      properties.setProperty(countKey,String(count + 1));
+      cache.put("printed_" + id,"1",21600);
       SpreadsheetApp.flush();
     } finally {
       lock.releaseLock();
