@@ -17,3 +17,11 @@ Repository-ийн **Settings → Pages** рүү ороод **Build and deploymen
 Нийтлэгдсэний дараах хаяг: https://tsevegnyam123-design.github.io/gs25-pos-label/
 
 GitHub Pages нь зөвхөн вебийг нээж өгнө. Хэвлэх цонхгүй автоматаар цаас гаргахын тулд принтерийн драйвер болон тусдаа kiosk/print-bridge тохиргоо шаардлагатай.
+
+## Google Sheets бүртгэл
+
+Нэг Google Sheets файлд хэвлэх хүсэлтийн бүртгэлийг **Жигнэх бүтээгдэхүүн**, **Хотдог дээж**, **Соус** гэсэн 3 tab-д ялган хадгалах Apps Script код нэмэгдсэн. [Google Sheets бүртгэл](https://docs.google.com/spreadsheets/d/1ZwmrkBvfmIk4efaGezajByb5ftcIBy1OkZ5lDkUjvlc/edit) аль хэдийн үүссэн.
+
+**Автомат бүртгэл идэвхжүүлэхэд нэг удаа Apps Script Deploy хийх шаардлагатай:** [Google Sheets тохируулах заавар](GOOGLE_SHEETS_SETUP.md) болон [Code.gs](Code.gs) файлыг ашиглана. Дараа нь вебийн **Google Sheets бүртгэл холбох** хэсэгт Web app URL ба өөрийн нууц кодыг оруулна.
+
+Браузер бодит цаас хэвлэгдсэн эсэхийг баталж чадахгүй тул sheet-д **Хэвлэх хүсэлт** хэлбэрээр бүртгэнэ. Өмнөх хэвлэлтийн түүхийг нөхөж оруулахгүй.
