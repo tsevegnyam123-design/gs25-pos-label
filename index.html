@@ -112,17 +112,7 @@
         </div>
         <p class="tip">Энэ тохиргоо зөвхөн эхний 8 бараанд үйлчилнэ. Хотдог +72 цаг, хотдогны соус +48 цаг; болох цаг байхгүй. Бүтээгдэхүүний хадгалах болон устгах хугацааг байгууллагын баталсан журмаар баталгаажуулна.</p>
       </details>
-      <details class="sheet-details">
-        <summary>Google Sheets бүртгэл холбох (нэг удаа)</summary>
-        <p class="tip">Эхлээд Google Sheets файл дээр Extensions → Apps Script ашиглан <a href="https://github.com/tsevegnyam123-design/gs25-pos-label/blob/main/Code.gs" target="_blank" rel="noopener noreferrer">Code.gs</a> кодыг суулгаж, Web app болгон Deploy хийнэ. Заавар: <a href="https://github.com/tsevegnyam123-design/gs25-pos-label/blob/main/GOOGLE_SHEETS_SETUP.md" target="_blank" rel="noopener noreferrer">Google Sheets тохируулах</a>.</p>
-        <label for="sheet-endpoint">Web app URL (/exec)</label>
-        <input id="sheet-endpoint" type="url" spellcheck="false" autocomplete="off" placeholder="https://script.google.com/macros/s/.../exec">
-        <label for="sheet-key">Таны Apps Script дотор тохируулсан нууц код</label>
-        <input id="sheet-key" type="password" autocomplete="off" placeholder="Google аккаунтын нууц үг БИШ">
-        <button id="save-sheet-settings" type="button">Google Sheets холболт хадгалах</button>
-        <p class="tip">Энэ тохиргоо зөвхөн тухайн браузерт хадгалагдана. Нууц кодоо бусдад дамжуулж болохгүй. Google Sheets бүртгэлийн хүсэлт нь хэвлэх цонх нээгдэх үед илгээгдэнэ.</p>
-      </details>
-      <p id="log-status" class="tip" role="status" aria-live="polite">Google Sheets холболт тохируулаагүй байна — хэвлэлт бүртгэгдэхгүй.</p>
+      <p id="log-status" class="tip" role="status" aria-live="polite">Google Sheets бүртгэлийн хаяг вебд суулгагдсан. Apps Script шинэ хувилбарыг Deploy хийсний дараа хэвлэх хүсэлтийг автоматаар илгээнэ.</p>
       <p class="tip"><a href="https://docs.google.com/spreadsheets/d/1ZwmrkBvfmIk4efaGezajByb5ftcIBy1OkZ5lDkUjvlc/edit" target="_blank" rel="noopener noreferrer">Google Sheets бүртгэлийн файлыг нээх</a></p>
     </section>
     <section class="panel preview-panel" aria-label="Шошгын загвар">
@@ -153,33 +143,10 @@
   "use strict";
   const el = id => document.getElementById(id);
   const product=el("product"), print=el("print"), auto=el("autoprint");
-  const employee=el("employee"), endpointInput=el("sheet-endpoint"), keyInput=el("sheet-key"), logStatus=el("log-status");
-  let endpoint="", logKey="";
-  try{
-    endpoint=localStorage.getItem("gs25_sheet_endpoint")||"";
-    logKey=localStorage.getItem("gs25_sheet_key")||"";
-  }catch(_){}
-  endpointInput.value=endpoint;
-  keyInput.value=logKey;
+  const employee=el("employee"), logStatus=el("log-status");
+  // Public Apps Script endpoint. Do not put an APP_KEY or other secret into this public HTML.
+  const SHEET_ENDPOINT="https://script.google.com/macros/s/AKfycby7Syvb9-8FLDyVjnl2FueZneJcRFxWO3KZD92yrpdUczBBdMn9pxoXjLkwhqjgJyZH/exec";
   function status(message){logStatus.textContent=message;}
-  if(endpoint&&logKey)status("Google Sheets тохируулсан. Хэвлэх хүсэлт бүрийг илгээхээр бэлэн (бодит бүртгэлийг Sheet дээрээс шалгана уу).");
-  el("save-sheet-settings").addEventListener("click",function(){
-    const value=endpointInput.value.trim(), key=keyInput.value.trim();
-    let url;
-    try{url=new URL(value);}catch(_){status("URL буруу байна. Apps Script-ийн /exec хаягийг оруулна уу.");return;}
-    if(url.protocol!=="https:"||url.hostname!=="script.google.com"||!url.pathname.endsWith("/exec")||!key){
-      status("https://script.google.com/.../exec хэлбэрийн URL болон нууц код хоёуланг оруулна уу.");
-      return;
-    }
-    endpoint=value; logKey=key;
-    try{
-      localStorage.setItem("gs25_sheet_endpoint",endpoint);
-      localStorage.setItem("gs25_sheet_key",logKey);
-      status("Тохиргоо хадгалагдлаа. Жинхэнэ өгөгдөл Sheet-д очиж буйг эхний хэвлэлтээр шалгаарай.");
-    }catch(_){
-      status("Тохиргоо энэ удаад ашиглагдана; браузерын санах ойд хадгалах боломжгүй байна.");
-    }
-  });
   const hotdogs=new Set(["Хотдог гич","Хотдог кепчуп","Хотдог /Үхэр/","Хотдог тахиа"]);
   const sauce="Хотдогны соус";
   const sampleHotdogs=new Set(["Хотдог /Үхэр/","Хотдог тахиа"]);
@@ -241,17 +208,12 @@
     };
   }
   function sendLog(record){
-    if(!endpoint||!logKey){
-      status("Google Sheets холболт хийгээгүй: хэвлэх цонх нээгдэнэ, гэхдээ Sheet-д бүртгэгдэхгүй.");
-      return;
-    }
-    // no-cors permits posting to an Apps Script Web App. The response is opaque:
-    // this does NOT prove that the server accepted the row.
-    const body=new URLSearchParams({payload:JSON.stringify({...record,key:logKey})});
-    status("Хэвлэх хүсэлтийн бүртгэлийг Google Sheets рүү илгээж байна...");
-    fetch(endpoint,{method:"POST",mode:"no-cors",keepalive:true,body})
-      .then(()=>status("Бүртгэлийн хүсэлт илгээгдсэн. Амжилттай хадгалсныг Google Sheets дотор шалгаарай."))
-      .catch(()=>status("Бүртгэлийн хүсэлт илгээхэд алдаа гарлаа. Интернет/Apps Script тохиргоог шалгана уу."));
+    // Sends a request whenever the print dialog opens, not when physical printing is confirmed.
+    const body=new URLSearchParams({payload:JSON.stringify(record)});
+    status("Google Sheets рүү хэвлэх хүсэлтийн бүртгэл илгээж байна...");
+    fetch(SHEET_ENDPOINT,{method:"POST",mode:"no-cors",keepalive:true,body})
+      .then(()=>status("Хүсэлт илгээгдсэн. Хадгалагдсан эсэхийг Google Sheets-ээс шалгана уу."))
+      .catch(()=>status("Google Sheets рүү илгээх үед алдаа гарлаа. Интернет болон Apps Script deployment-аа шалгана уу."));
   }
   function printNow(){const record=updateLabel();if(!record)return;sendLog(record);window.print();}
   product.addEventListener("change",function(){
